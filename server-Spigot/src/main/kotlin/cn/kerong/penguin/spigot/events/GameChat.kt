@@ -373,6 +373,18 @@ class GameChat : Listener {
     /**
      * 未绑定玩家加入后踢出（新玩家路径 + 登录期拦截失效的兜底）：
      * 服务器已完成建档（UUID/玩家数据），踢出界面展示专属绑定码。
+     *
+     * 踢出延后一拍执行（1.7.6.8）：不在 PlayerJoinEvent 里同步 kickPlayer——
+     * Arclight 等混合端把 Bukkit 事件桥接在原版加入流程（placeNewPlayer）
+     * 中段，同步踢出会与加入收尾竞态：断开处理先走完（left the game /
+     * 退出播报），加入流程收尾又把玩家加回在线列表，形成连接已死但
+     * 服务器列表 / 查在线一直显示在线的「幽灵玩家」（Arclight-forge
+     * 1.20.1 实测复现：left the game 先于 joined the game 打印，此后
+     * 玩家永久滞留在线列表）。延后一拍等加入流程完整结束后再走正常
+     * 断开路径即可干净移除——与 NeoForge 端 enforceLoginBinding 的
+     * 「延后 1 tick」口径一致。经 [FoliaCompat.runOnPlayer]：非 Folia
+     * = 下一拍主线程（runTask），Folia = 实体所属区域线程且实体退休
+     * （玩家已下线）时任务自动作废。
      */
     private fun enforceJoinBinding(player: org.bukkit.entity.Player) {
         val manager = try {
@@ -390,7 +402,25 @@ class GameChat : Listener {
         manager.getOrCreateQuuidByUuid(playerName, playerUuid)
         if (manager.isBoundByUuid(playerName, playerUuid)) return
         val code = manager.generateCode(playerName, playerUuid)
-        player.kickPlayer(manager.formatKickMessage(code, playerName))
+        val kickMessage = manager.formatKickMessage(code, playerName)
+        val pluginRef = try {
+            Bukkit.getPluginManager().getPlugin("KERONGPenguin")
+        } catch (_: Throwable) {
+            null
+        }
+        if (pluginRef == null) {
+            // 拿不到插件实例的极端场景：退回立即踢（保持门禁不失效）
+            player.kickPlayer(kickMessage)
+            return
+        }
+        FoliaCompat.runOnPlayer(pluginRef, player) {
+            try {
+                if (player.isOnline) {
+                    player.kickPlayer(kickMessage)
+                }
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     /** 启动时检测经济插件可用性（签到功能提示）。 */
