@@ -43,6 +43,10 @@ BASES = {
     "Fabric-1201": os.path.join(BASE_DIR, "KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar"),
 }
 EXPECTED_CHANGED = {
+    # 双覆盖轮合并：对方轮（拦截提示多行修复，04e4e8e）改 GameChat+Companion；
+    # 本轮（文案配置格式修复）改 ConfigManager×2 / YamlTextMerge×2 / ConfigFileRebuilder
+    "cn/kerong/penguin/spigot/events/GameChat.class",
+    "cn/kerong/penguin/spigot/events/GameChat$Companion.class",
     "cn/kerong/penguin/spigot/manager/ConfigManager.class",
     "cn/kerong/penguin/spigot/manager/ConfigManager$Companion.class",
     "cn/kerong/penguin/spigot/manager/ConfigFileRebuilder.class",
@@ -148,14 +152,22 @@ def main():
     check("F5c 源码块状回填分支在位（跟随模板书写风格）",
           "templateListItemIndent >= 0" in cfr_src and "1.7.6.8 覆盖轮" in cfr_src)
 
+    # F6a 最小 diff（Spigot 含对方轮 GameChat+Companion = 7 类；NF/Fa 只共享
+    # manager 包无 GameChat = 5 类——对方覆盖轮也只重发了 Spigot 包）
+    expected_spigot = EXPECTED_CHANGED
+    expected_mod = EXPECTED_CHANGED - {
+        "cn/kerong/penguin/spigot/events/GameChat.class",
+        "cn/kerong/penguin/spigot/events/GameChat$Companion.class",
+    }
     for label in JARS:
         old = classes_of(BASES[label])
         new = classes_of(JARS[label])
         added = set(new) - set(old)
         removed = set(old) - set(new)
         changed = {n for n in set(old) & set(new) if old[n] != new[n]}
-        check(f"F6a {label} 最小 diff 恰 5 类（0 增 0 删）",
-              added == set() and removed == set() and changed == EXPECTED_CHANGED)
+        expected = expected_spigot if label == "Spigot" else expected_mod
+        check(f"F6a {label} 最小 diff（Spigot 7 类 / NF·Fa 5 类，0 增 0 删）",
+              added == set() and removed == set() and changed == expected)
 
     # F6b ConfigFileRebuilder 纯元数据变化（javap -p -c 与底座一致）
     cfr_new = javap_text(JARS["Spigot"], "cn/kerong/penguin/spigot/manager/ConfigFileRebuilder.class", ("-p", "-c"))

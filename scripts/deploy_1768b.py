@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""1.7.6.8 覆盖轮部署（2026-11-22：QQ 绑定验证文案配置格式修复，同号覆盖）。
+"""1.7.6.8 双覆盖轮合并重部署（2026-11-22：拦截提示多行修复 + 文案配置格式修复，同号覆盖第三版）。
 
 - 上传四端 JAR + 源码包 + 官网三件（version.json 最后传，避免提前
   触发更新提示）；全部 md5 往返核对；权限 www:www / 644
-- 终态核验：version.json 1.7.6.8（changelog 2 条）/ 外网 URL 200 字节精确
+- 终态核验：version.json 1.7.6.8（changelog 3 条）/ 外网 URL 200 字节精确
 """
 import hashlib
 import os
@@ -15,14 +15,15 @@ from ssh_helper import client  # noqa: E402
 REPO = "/home/z/my-project/repo"
 
 # (本地路径, 远程路径, 期望md5前8位)  顺序即上传顺序：JAR 先行，version.json 收尾
+# 双覆盖轮合并重打：四端均含拦截提示多行修复（Spigot 端类变化）+ 文案配置格式修复（四端）
 UPLOADS = [
-    (f"{REPO}/build/dist/KERONGPenguin_Spigot-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Spigot-1.7.6.8.jar", "93e4b951"),
-    (f"{REPO}/build/dist/KERONGPenguin_NeoForge-1.20.4-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_NeoForge-1.20.4-1.7.6.8.jar", "15774252"),
-    (f"{REPO}/build/dist/KERONGPenguin_Fabric-1.20.4-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Fabric-1.20.4-1.7.6.8.jar", "db8a19db"),
-    (f"{REPO}/build/dist/KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar", "5efc50e3"),
+    (f"{REPO}/build/dist/KERONGPenguin_Spigot-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Spigot-1.7.6.8.jar", "189f9f71"),
+    (f"{REPO}/build/dist/KERONGPenguin_NeoForge-1.20.4-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_NeoForge-1.20.4-1.7.6.8.jar", "42c8607a"),
+    (f"{REPO}/build/dist/KERONGPenguin_Fabric-1.20.4-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Fabric-1.20.4-1.7.6.8.jar", "35eea337"),
+    (f"{REPO}/build/dist/KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar", "b8bcfbf7"),
     (f"{REPO}/website/tutorial.html", "/wwwroot/penguin/tutorial.html", None),
     (f"{REPO}/website/index.html", "/wwwroot/penguin/index.html", None),
-    (f"{REPO}/build/dist/KERONGPenguin_v1.7.6.8_source.zip", "/wwwroot/penguin-source/KERONGPenguin_v1.7.6.8_source.zip", "ec4ba408"),
+    (f"{REPO}/build/dist/KERONGPenguin_v1.7.6.8_source.zip", "/wwwroot/penguin-source/KERONGPenguin_v1.7.6.8_source.zip", "10363ecf"),
     (f"{REPO}/website/version.json", "/wwwroot/penguin/version.json", None),
 ]
 

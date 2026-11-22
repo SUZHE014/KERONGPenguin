@@ -142,16 +142,25 @@ def main():
               "Player.isOnline" in l_body and "Player.kickPlayer" in l_body
               and l_body.find("isOnline") < l_body.find("kickPlayer"))
 
-    # G4 最小 diff（Spigot 全量 cn/kerong 比对）
+    # G4 最小 diff（Spigot 全量 cn/kerong 比对；双覆盖轮合并后 = 幽灵修复
+    # GameChat+Companion + 文案配置格式修复 ConfigManager×2/YamlTextMerge×2/
+    # ConfigFileRebuilder，共 7 类，0 增 0 删）
     old = classes_of(BASE_1767)
     new = classes_of(JARS["Spigot"])
     added = set(new) - set(old)
     removed = set(old) - set(new)
     changed = {n for n in set(old) & set(new) if old[n] != new[n]}
-    check("G4 最小 diff：恰 GameChat+Companion 变化，0 增 0 删",
+    check("G4 最小 diff：恰 7 类变化（幽灵 GameChat+Companion + 文案格式 5 类），0 增 0 删",
           added == set() and removed == set()
-          and changed == {"cn/kerong/penguin/spigot/events/GameChat.class",
-                          "cn/kerong/penguin/spigot/events/GameChat$Companion.class"},
+          and changed == {
+              "cn/kerong/penguin/spigot/events/GameChat.class",
+              "cn/kerong/penguin/spigot/events/GameChat$Companion.class",
+              "cn/kerong/penguin/spigot/manager/ConfigManager.class",
+              "cn/kerong/penguin/spigot/manager/ConfigManager$Companion.class",
+              "cn/kerong/penguin/spigot/manager/YamlTextMerge.class",
+              "cn/kerong/penguin/spigot/manager/YamlTextMerge$merge$$inlined$sortedByDescending$1.class",
+              "cn/kerong/penguin/spigot/manager/ConfigFileRebuilder.class",
+          },
           )
 
     # G5 Companion 实质一致（javap -p -c 对比底座）
@@ -261,8 +270,8 @@ def main():
     for label, jar in [("Spigot", JARS["Spigot"]), ("NeoForge", JARS["NeoForge"]),
                        ("Fabric-1204", JARS["Fabric-1204"])]:
         cfg = read_entry(jar, "config.yml").decode("utf-8")
-        check(f"D2 {label} config-version 64 保持（本轮无新键）",
-              re.search(r"^config-version: 64$", cfg, re.M) is not None)
+        check(f"D2 {label} config-version 65（文案格式覆盖轮升 65 触发存量压扁配置自愈）",
+              re.search(r"^config-version: 65$", cfg, re.M) is not None)
 
     print("== V 组：官网三件 ==")
     vj_path = os.path.join(REPO, "website", "version.json")
