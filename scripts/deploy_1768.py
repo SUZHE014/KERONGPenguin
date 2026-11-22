@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""1.7.6.8 部署（2026-11-22：Arclight 混合端幽灵玩家修复）。
+"""1.7.6.8 部署（2026-11-22 覆盖轮：QQ 拦截提示只显示最上面一行修复；首轮幽灵玩家修复一并分发）。
 
 - 上传四端 JAR + 源码包 + 官网三件（version.json 最后传，避免提前
   触发更新提示）；全部 md5 往返核对；权限 www:www / 644
-- 终态核验：version.json 1.7.6.8（changelog 1 条）/ 外网 URL 200 字节精确
+- 终态核验：version.json 1.7.6.8（changelog 2 条）/ 外网 URL 200 字节精确
 """
 import hashlib
 import os
@@ -16,13 +16,13 @@ REPO = "/home/z/my-project/repo"
 
 # (本地路径, 远程路径, 期望md5前8位)  顺序即上传顺序：JAR 先行，version.json 收尾
 UPLOADS = [
-    (f"{REPO}/build/dist/KERONGPenguin_Spigot-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Spigot-1.7.6.8.jar", "6ef73074"),
+    (f"{REPO}/build/dist/KERONGPenguin_Spigot-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Spigot-1.7.6.8.jar", "d8df8326"),
     (f"{REPO}/build/dist/KERONGPenguin_NeoForge-1.20.4-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_NeoForge-1.20.4-1.7.6.8.jar", "789219a2"),
     (f"{REPO}/build/dist/KERONGPenguin_Fabric-1.20.4-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Fabric-1.20.4-1.7.6.8.jar", "fd513eab"),
     (f"{REPO}/build/dist/KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar", "/wwwroot/penguin/downloads/KERONGPenguin_Fabric-1.20.1-1.7.6.8.jar", "023dd668"),
     (f"{REPO}/website/tutorial.html", "/wwwroot/penguin/tutorial.html", None),
     (f"{REPO}/website/index.html", "/wwwroot/penguin/index.html", None),
-    (f"{REPO}/build/dist/KERONGPenguin_v1.7.6.8_source.zip", "/wwwroot/penguin-source/KERONGPenguin_v1.7.6.8_source.zip", "bd6a48d9"),
+    (f"{REPO}/build/dist/KERONGPenguin_v1.7.6.8_source.zip", "/wwwroot/penguin-source/KERONGPenguin_v1.7.6.8_source.zip", "63fb7d6f"),
     (f"{REPO}/website/version.json", "/wwwroot/penguin/version.json", None),
 ]
 
