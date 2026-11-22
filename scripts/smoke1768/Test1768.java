@@ -168,6 +168,30 @@ public class Test1768 {
                     utf8.contains("formatKickMessage") && utf8.contains("generateCode"));
         }
 
+        System.out.println("== KC 组：QQ 拦截提示多行修复（1.7.6.8 覆盖轮：disallow 丢行移除）==");
+        // 根因（真机实证）：CraftBukkit 系 disallow 经 CraftChatMessage.fromStringOrNull
+        // 把 \n 拆成多个 Component 后只取第一个——多行绑定提示只剩标题行、绑定码不可见
+        // （用户口径「QQ拦截提示只显示最上面一行」）。修复 = 老玩家拒入从 disallow
+        // 改为统一走 enforceJoinBinding 的加入后 kickPlayer（新老玩家单段策略，
+        // kickPlayer 路径保留 \n，客户端 1.18.2–1.21.1 踢出界面按 \n 正确分行）。
+        {
+            byte[] gcK = readJarEntry(jarPath, "cn/kerong/penguin/spigot/events/GameChat.class");
+            if (gcK != null) {
+                String utf8K = new String(gcK, java.nio.charset.StandardCharsets.ISO_8859_1);
+                String kickOther = new String("KICK_OTHER".getBytes("UTF-8"), java.nio.charset.StandardCharsets.ISO_8859_1);
+                String hasData = new String("hasServerPlayerData".getBytes("UTF-8"), java.nio.charset.StandardCharsets.ISO_8859_1);
+                String disallow = "disallow";
+                check("KC1 类字节无 KICK_OTHER（disallow 拒入移除）",
+                        !utf8K.contains(kickOther));
+                check("KC2 类字节无 hasServerPlayerData（老玩家判定随分支删除）",
+                        !utf8K.contains(hasData));
+                check("KC3 类字节无 disallow 引用（登录期不拒入）",
+                        !utf8K.contains(disallow));
+            } else {
+                check("KC1 GameChat.class 在包内", false);
+            }
+        }
+
         System.out.println();
         System.out.println("通过 " + pass + "，失败 " + fail);
         if (!fails.isEmpty()) {

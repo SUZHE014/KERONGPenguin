@@ -2,7 +2,7 @@
 """1.7.6.8 门禁（2026-11-22：Arclight 混合端「未绑定新玩家被踢后服务器
 列表一直显示在线」幽灵玩家修复）。
 
-G 组 幽灵玩家修复（本轮核心，Spigot 端——Arclight 跑的正是 Spigot 构建）
+G 组 幽灵玩家修复（首轮核心，Spigot 端——Arclight 跑的正是 Spigot 构建）
   G1 GameChat 类字节含 runOnPlayer / isOnline / kickPlayer / KERONGPenguin
      / generateCode / formatKickMessage（延后一拍结构 + 绑定码链路）
   G2 javap：enforceJoinBinding 方法体含 FoliaCompat.runOnPlayer 调用
@@ -16,6 +16,20 @@ G 组 幽灵玩家修复（本轮核心，Spigot 端——Arclight 跑的正是 
   G7 修复源码在位：GameChat.kt 延后注释 + runOnPlayer 调用；
      NeoForge 端既有延后口径（submitLater(1L)）未回退；Fabric 端
      限制模式（BindRestrict）未变化
+
+K 组 QQ 拦截提示多行修复（1.7.6.8 覆盖轮：disallow 丢行 → 统一加入后踢出）
+  根因（真机实证 Arclight-forge 1.20.1 + 协议客户端抓包）：CraftBukkit 系
+  （Spigot/Arclight/Mohist 全部）处理 PlayerLoginEvent.disallow 时经
+  CraftChatMessage.fromStringOrNull(kickMessage)——\n 被拆成多个 Component
+  后只取第一个，多行绑定提示只剩标题行、绑定码不可见；而 kickPlayer 路径
+  （disconnect(String)）保留 \n，客户端 1.18.2–1.21.1 的踢出界面（已六版本
+  实测 DisconnectedScreen→MultiLineLabel→Font.split→StringSplitter）全部按
+  \n 正确分行。修复 = 老玩家拒入从 disallow 改为统一走 enforceJoinBinding
+  的加入后 kickPlayer（新老玩家单段策略）。
+  K1 字节码层 disallow 拒入路径移除（无 KICK_OTHER/disallow/hasServerPlayerData）
+  K2 onPlayerLogin 只建档不拒入（无踢出/生成码调用，保留建档+假人豁免）
+  K3 enforceJoinBinding 统一踢出链路完整（generateCode+formatKickMessage+kickPlayer）
+  K4 源码根因注释在位（fromStringOrNull 丢行 / 统一路径说明，防退化）
 
 A/B/C 组 1.7.6.7 功能回归（签到随机奖励 + qifx 群发）
 AJ 组 1.7.6.7 覆盖轮 jansi 重定位回归
@@ -105,7 +119,6 @@ def main():
     check("G1 GameChat 字节含延后一拍结构（runOnPlayer/isOnline/kickPlayer/KERONGPenguin/绑定码链路）",
           all(k in gc_utf8 for k in ("runOnPlayer", "isOnline", "kickPlayer", "KERONGPenguin",
                                      "generateCode", "formatKickMessage")))
-
     gc_entry = find_class(JARS["Spigot"], "GameChat")
     jv = javap_text(JARS["Spigot"], gc_entry, ("-p", "-c"))
     m_start = jv.find("private final void enforceJoinBinding(")
@@ -163,6 +176,34 @@ def main():
     fa_utf8 = class_utf8(JARS["Fabric-1204"], "BindRestrict")
     check("G7c Fabric 端限制模式未变化（BindRestrict 在位含超时踢出）",
           "BindRestrict" and "绑定超时" in fa_utf8)
+
+    print("== K 组：QQ 拦截提示多行修复（1.7.6.8 覆盖轮：disallow 丢行→统一加入后踢出）==")
+    # K1 disallow 拒入路径整体移除（字节码层：无 KICK_OTHER / disallow / hasServerPlayerData）
+    check("K1a GameChat 字节无 KICK_OTHER（disallow 拒入移除）",
+          "KICK_OTHER" not in gc_utf8)
+    check("K1b GameChat 字节无 hasServerPlayerData（老玩家判定随 disallow 分支删除）",
+          "hasServerPlayerData" not in gc_utf8)
+    check("K1c GameChat 字节无 PlayerLoginEvent.disallow 调用",
+          "disallow" not in jv)
+    # K2 onPlayerLogin 方法体：不放行拒入、不生成码、不踢人（只建档）
+    m2_start = jv.find("public final void onPlayerLogin(")
+    m2_end = jv.find("public final void", m2_start + 10) if m2_start > 0 else -1
+    login_body = jv[m2_start:m2_end if m2_end > 0 else m2_start + 4000] if m2_start > 0 else ""
+    check("K2a onPlayerLogin 方法体存在", m2_start > 0)
+    check("K2b onPlayerLogin 不含 kickPlayer / generateCode / formatKickMessage / isBoundByUuid",
+          login_body != "" and not any(k in login_body for k in
+                                       ("kickPlayer", "generateCode", "formatKickMessage", "isBoundByUuid")))
+    check("K2c onPlayerLogin 保留建档（getOrCreateQuuidByUuid）与假人豁免（isLocalFakeLogin）",
+          "getOrCreateQuuidByUuid" in login_body and "isLocalFakeLogin" in login_body)
+    # K3 enforceJoinBinding 统一路径：新老玩家都在此踢出（绑定码链路完整）
+    check("K3 enforceJoinBinding 含 generateCode + formatKickMessage + kickPlayer（统一踢出链路）",
+          all(k in body for k in ("generateCode", "formatKickMessage", "kickPlayer")))
+    # K4 源码根因注释在位（防退化：后续改动能追溯为什么不用 disallow）
+    check("K4a 源码含根因注释（fromStringOrNull 丢行 / 只显示最上面一行）",
+          "fromStringOrNull" in gc_src and "只显示最上面一行" in gc_src)
+    check("K4b 源码 enforceJoinBinding KDoc 含统一路径说明",
+          "统一路径" in gc_src and "新老玩家都在此拦截" in gc_src)
+
 
     print("== A/B/C 组：1.7.6.7 功能回归 ==")
     for label, jar in JARS.items():
@@ -231,6 +272,8 @@ def main():
               vj.get("version") == "1.7.6.8" and len(vj.get("changelog", [])) >= 1)
         joined = "".join(vj["changelog"])
         check("V1b changelog 含幽灵玩家修复关键词", "在线" in joined and ("幽灵" in joined or "Arclight" in joined))
+        check("V1c changelog 含拦截提示多行修复关键词（覆盖轮）",
+              "拦截" in joined and "一行" in joined and "绑定码" in joined)
         idx = open(os.path.join(REPO, "website", "index.html"), encoding="utf-8").read()
         check("V2 index.html 1.7.6.8 下载链接", "1.7.6.8" in idx)
         rd = open(os.path.join(REPO, "README.md"), encoding="utf-8").read()

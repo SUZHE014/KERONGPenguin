@@ -23,7 +23,8 @@ import java.util.UUID
  * 游戏事件监听：
  * - 聊天转发到 QQ 群（含服务器内 AI 对话前缀）；
  * - 玩家进入/退出播报（进入时补发离线签到奖励）；
- * - 未绑定 QQ 的玩家登录时拒入并发绑定码（本地注入型假人连接豁免，1.7.5.8）；
+ * - 未绑定 QQ 的玩家登录放行、加入后踢出并展示多行绑定码提示
+ *   （本地注入型假人连接豁免，1.7.5.8；统一单段踢出策略，1.7.6.8）；
  * - 抑制 Forge 网络日志刷屏。
  *
  * Bot SDK 日志接管统一在运行时初始化（initializeRuntime）中完成
@@ -279,13 +280,24 @@ class GameChat : Listener {
     }
 
     /**
- * 未绑定 QQ 玩家登录拦截（双段策略，与 NeoForge 版同源）：
-     * - 老玩家（服务器已有档案）→ 登录期直接拒入，绑定提示直接显示在
-     *   “无法连接到服务器”界面（等价原版白名单/封禁提示的显示路径，
-     *   不会被加入流程或“服务器连接失败”覆盖）；
-     * - 新玩家（服务器还没建档案）→ 放行进入加入流程（服务器创建 UUID
-     *   与玩家数据），加入事件里再踢出并展示绑定码（见 [enforceJoinBinding]，
-     *   新玩家必须先建档否则绑定后进服无档案）。
+ * 未绑定 QQ 玩家登录处理（1.7.6.8 起单段策略：登录期一律放行，
+ * 不论新老玩家统一由加入阶段的 [enforceJoinBinding] 延后一拍踢出
+ * 并展示绑定码——老玩家服务器已建档、新玩家加入即建档，两者档案
+ * 完整性都由服务器保证）。本监听仅做绑定命令注册兜底、假人/白名单
+ * 豁免与绑定记录建档，不做任何拒入。
+     *
+     * 为什么不再用 PlayerLoginEvent.disallow 拒入老玩家（1.7.5.x 双段策略
+     * 的历史行为）：真机实测（Arclight-forge 1.20.1 + 协议客户端抓包）
+     * CraftBukkit 系（Spigot / Arclight / Mohist 等全部）处理 disallow 时经
+     * CraftChatMessage.fromStringOrNull(kickMessage) 转换——`\n` 被拆成
+     * 多个 Component 后只取第一个，多行绑定提示只剩标题行
+     * （“===== QQ 绑定验证 =====”），绑定码与操作指引全部丢失（用户口径
+     * 「QQ拦截提示只显示最上面一行」）。而 kickPlayer 路径
+     * （disconnect(String)）保留 `\n`，且客户端 1.18.2–1.21.1 的踢出界面
+     * （DisconnectedScreen → MultiLineLabel → Font.split → StringSplitter）
+ * 实测全部按 `\n` 正确分行渲染。NeoForge / Fabric 端直发 Component
+ * 不经上述转换，行为不变。故统一改走加入后踢出，绑定提示恢复
+     * 完整多行显示。
      */
     @EventHandler(priority = EventPriority.LOW)
     fun onPlayerLogin(event: PlayerLoginEvent) {
@@ -309,31 +321,11 @@ class GameChat : Listener {
         val playerUuid = event.player.uniqueId.toString()
         if (manager.isSkipped(playerName)) return
 
-        // 确保绑定记录存在（UUID 机制，含旧数据迁移）
+        // 确保绑定记录存在（UUID 机制，含旧数据迁移）——登录期尽早建档；
+        // 未绑定玩家不在此拒入（disallow 的 String→Component 转换丢行，
+        // 见方法 KDoc），统一由 onPlayerJoin → enforceJoinBinding 的
+        // kickPlayer 路径踢出（多行绑定提示完整）
         manager.getOrCreateQuuidByUuid(playerName, playerUuid)
-        if (manager.isBoundByUuid(playerName, playerUuid)) return
-
-        if (hasServerPlayerData(event.player)) {
-            // 老玩家：登录期拒入（断开界面直接显示绑定提示）
-            val code = manager.generateCode(playerName, playerUuid)
-            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, manager.formatKickMessage(code, playerName))
-        }
-        // 新玩家：放行 → onPlayerJoin 的 enforceJoinBinding 拦截
-    }
-
-    /**
- * 服务器是否已有该玩家的档案（老玩家判定）：
-     * usercache 有记录（hasPlayedBefore）或世界存档目录存在 playerdata/<uuid>.dat。
-     * 两者任一成立即视为老玩家（usercache 被清理时文件判定兜底）。
-     */
-    private fun hasServerPlayerData(player: org.bukkit.entity.Player): Boolean {
-        if (player.hasPlayedBefore()) return true
-        return try {
-            val world = Bukkit.getWorlds().firstOrNull() ?: return false
-            java.io.File(world.worldFolder, "playerdata/${player.uniqueId}.dat").exists()
-        } catch (_: Throwable) {
-            false
-        }
     }
 
     /**
@@ -371,8 +363,11 @@ class GameChat : Listener {
     }
 
     /**
-     * 未绑定玩家加入后踢出（新玩家路径 + 登录期拦截失效的兜底）：
+     * 未绑定玩家加入后踢出（1.7.6.8 起统一路径：新老玩家都在此拦截）：
      * 服务器已完成建档（UUID/玩家数据），踢出界面展示专属绑定码。
+     * 登录期（onPlayerLogin）不再拒入——CraftBukkit 系 disallow 的
+     * String→Component 转换会把多行绑定提示截成第一行（见其 KDoc），
+     * kickPlayer 路径多行完整，故新老玩家统一走本方法。
      *
      * 踢出延后一拍执行（1.7.6.8）：不在 PlayerJoinEvent 里同步 kickPlayer——
      * Arclight 等混合端把 Bukkit 事件桥接在原版加入流程（placeNewPlayer）
