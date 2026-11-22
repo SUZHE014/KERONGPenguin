@@ -846,7 +846,15 @@ class ConfigManager(private val plugin: JavaPlugin) {
         // ②无键变更：/hbkrg qifx <内容> 管理员群发消息指令（三端命令层 +
         // QClient.broadcastAdminNotice，游戏内与控制台均可执行，内容上限
         // 1200 字，超长 / 未连接 / 未配置群直接提示不发）。
-        private const val CURRENT_CONFIG_VERSION = 64
+        // 升 65——1.7.6.8 覆盖轮（用户口径「修复 QQ 连接文案配置会自动
+        // 变成 ["&c===== QQ 绑定验证 =====", ...] 的问题，正确的应该是
+        // - "..." 逐行」）：无新键，纯重建格式修复——升级重建回填时
+        // 列表一律渲染成行内 JSON 样式单行，qq-bind.kick-message（模板
+        // 中唯一的块状列表键）等多行文案被压成一行；YamlTextMerge 已改
+        // 为回填跟随模板书写风格（块状键块状项行）。升 65 让所有存量
+        // 配置（含已被压成单行的）在下次启动时触发一次重建，自动把
+        // 压扁的列表恢复成模板的逐行书写风格（用户已有值原样保留）。
+        private const val CURRENT_CONFIG_VERSION = 65
         // 升 60——1.7.6.3 二次覆盖轮（用户口径「单次网页爬取上限改为8次，
         // 多层爬取上限默认改为4次」+「确保每个配置都有注释」）：
         // ①两个上限拆成两个键分开配置：ai.crawler.max-pages 语义明确为

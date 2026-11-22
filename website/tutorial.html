@@ -262,7 +262,7 @@
     - "&e你的专属绑定码: &a&l{code}"
     - "&7请在 QQ 群发送: &f{code}"</pre>
 </div>
-<p>未绑定玩家进服看到的界面文案，一行一项（列表）；也可写成一行用 <code>\n</code> 分行（如 <code>kick-message: "&c第一行\n&f第二行"</code>）。支持 <code>&amp;</code> 颜色代码，变量 <code>{code}</code> 绑定码 / <code>{name}</code> 玩家名 / <code>{expire}</code> 有效期分钟。完整默认文案见 config.yml。</p>
+<p>未绑定玩家进服看到的界面文案，一行一项（列表）；也可写成一行用 <code>\n</code> 分行（如 <code>kick-message: "&c第一行\n&f第二行"</code>）。支持 <code>&amp;</code> 颜色代码，变量 <code>{code}</code> 绑定码 / <code>{name}</code> 玩家名 / <code>{expire}</code> 有效期分钟。完整默认文案见 config.yml。说明：1.7.6.8 之前的版本升级时该列表会被压成一行 JSON 样式（仍能正常生效，只是不好改），1.7.6.8 修复版升级启动时会自动恢复为逐行写法（自定义文案内容原样保留）。</p>
 </div>
 </div>
 

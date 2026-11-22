@@ -361,12 +361,22 @@ internal object YamlTextMerge {
         val remaining = LinkedHashMap<String, Any?>(overrides)
 
         // 2a. 替换已有键：行内值 → 整行重写；块状键 → 连同其列表项整块重写
+        // （回填渲染跟随模板书写风格：模板块状列表键如 qq-bind.kick-message
+        // 按块状项行回填，模板行内键如 bot.groups 按行内单行回填——
+        // 1.7.6.8 覆盖轮修复：此前列表一律行内 ["A", "B"] 单行，多行文案
+        // 配置升级重建后被压成一行 JSON 样式，用户口径「QQ 连接文案配置
+        // 会自动变成 [\"&c===== QQ 绑定验证 =====\", ...]」）
         val replaceIterator = remaining.entries.iterator()
         while (replaceIterator.hasNext()) {
             val (path, value) = replaceIterator.next()
             val line = pathIndex[path] ?: continue
             val keyLine = kinds[line] as KeyLine
-            val rendered = renderEntry(" ".repeat(keyLine.indent), keyLine.key, value)
+            val rendered = renderEntry(
+                " ".repeat(keyLine.indent),
+                keyLine.key,
+                value,
+                templateListItemIndent(kinds, line, keyLine),
+            )
             if (keyLine.hasInlineValue) {
                 edits.add(Edit(line, 1, rendered))
             } else {
@@ -422,7 +432,17 @@ internal object YamlTextMerge {
     // ---------- 渲染 ----------
 
     /**
-     * 键值 → 行（标量一行；列表一律行内 flow 单行，与模板书写风格一致）。
+     * 键值 → 行（标量一行；空列表 []；非空列表跟随模板书写风格）。
+     *
+     * [templateListItemIndent] ≥ 0 表示模板中该键是块状列表（键行无行内
+     * 值、块体为列表项），非空标量列表按模板风格输出块状项行：
+     * `key:` 换行 + 每项一行 `- "值"`（缩进取模板项行实际缩进）——
+     * 1.7.6.8 覆盖轮修复：此前所有列表统一行内 `key: ["A", "B"]` 单行，
+     * 多行文案配置（qq-bind.kick-message，QQ 绑定验证拦截提示）升级
+     * 重建后整段被压成一行 JSON 样式数组，五段提示挤在一行、颜色代码
+     * 与换行结构全不可读（用户口径「QQ 连接文案配置会自动变成
+     * ["&c===== QQ 绑定验证 =====", ...]，正确的应该是 - "..." 逐行」）。
+     * 模板行内键（bot.groups 等）行为不变，仍行内单行。
      *
  * 修复：列表按类型分派，不再依赖 dump 结果是否含换行判
      * 分支——单元素列表 dump 出的是单行“- item”（不含换行），旧判式把它
@@ -434,8 +454,9 @@ internal object YamlTextMerge {
      * 行内带引号格式 `groups: ["xxx"]` 每次升级就被改写成块状裸串，
      * 看着像 groups 值丢失、只剩 OpenID 字符串值保留原样。现改为：
      * - 空列表 → `key: []`；
-     * - 纯标量列表 → 行内 `key: ["A", "B"]`（字符串统一双引号转义，
-     *   数字 / 布尔原样）——与 config.yml 顶部注释及各段示例
+     * - 模板块状键（kick-message 形态）→ 块状项行 `- "值"`，风格随模板；
+     * - 模板行内键的纯标量列表 → 行内 `key: ["A", "B"]`（字符串统一双引号
+     *   转义，数字 / 布尔原样）——与 config.yml 顶部注释及各段示例
      *   `groups: ["ABC123456XYZ", "DEF789XYZ"]` 完全同风；
      * - 含 Map 等复杂项（custom-commands 形态）→ snakeyaml flow dump
      *   单行 `key: [{key: ..., command: ...}]`；
@@ -443,12 +464,23 @@ internal object YamlTextMerge {
      *   一致；数字 / 布尔原样，避免 5 → "5" 语义漂移）。
      *
      * 行内单行对模板两种形态都正确：行内键（hasInlineValue）1 行换 1 行；
-     * 块状键整块删换 1 行（Edit 的 removeLines 已覆盖块体项行）。
+     * 块状键整块删换（Edit 的 removeLines 已覆盖块体项行）。
      */
-    private fun renderEntry(indentStr: String, key: String, value: Any?): List<String> {
+    private fun renderEntry(
+        indentStr: String,
+        key: String,
+        value: Any?,
+        templateListItemIndent: Int = -1,
+    ): List<String> {
         if (value is Collection<*>) {
             if (value.isEmpty()) return listOf("$indentStr$key: []")
-            if (value.all { it == null || it is String || it is Number || it is Boolean }) {
+            val allScalar = value.all { it == null || it is String || it is Number || it is Boolean }
+            if (allScalar && templateListItemIndent >= 0) {
+                // 模板块状列表键：按模板风格块状回填（key: 换行 + 每项一行）
+                val itemIndent = " ".repeat(templateListItemIndent)
+                return listOf("$indentStr$key:") + value.map { "$itemIndent- ${renderFlowScalar(it)}" }
+            }
+            if (allScalar) {
                 val items = value.joinToString(", ") { renderFlowScalar(it) }
                 return listOf("$indentStr$key: [$items]")
             }
@@ -474,6 +506,25 @@ internal object YamlTextMerge {
         is String -> doubleQuote(item)
         null -> "null"
         else -> item.toString()
+    }
+
+    /**
+     * 模板中该键块状列表项的缩进列数（键行后首个列表项行；行内键 / 块体
+     * 是子键而非列表项 → -1）。回填渲染跟随模板书写风格：模板块状
+     * （qq-bind.kick-message）→ 块状项行；模板行内（bot.groups 等）→
+     * 行内单行。缩进取模板自身项行的实际缩进，不硬编码。
+     */
+    private fun templateListItemIndent(kinds: List<LineKind>, keyLine: Int, key: KeyLine): Int {
+        if (key.hasInlineValue) return -1
+        var i = keyLine + 1
+        while (i < kinds.size) {
+            when (val kind = kinds[i]) {
+                is ItemLine -> return kind.indent
+                is KeyLine -> return -1
+                is OtherLine -> i++ // 键行与首项之间隔着的注释 / 空行跳过
+            }
+        }
+        return -1
     }
 
     /**
