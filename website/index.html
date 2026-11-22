@@ -161,15 +161,16 @@
 <a href="https://kerong.xin/penguin/downloads/KERONGPenguin_Spigot-1.6.7_Cross-posting.3.jar" class="dl-btn" style="display:block;max-width:440px;margin:0 auto 12px;box-sizing:border-box">⬇ 下载互转版</a>
 </div>
 <div class="dl-box">
-<p style="font-size:1.25em;font-weight:bold;color:#e8edf2;margin-bottom:5px">0.3AI v0.6</p>
-<p style="color:#7a848e;margin-bottom:16px">只有「连接机器人 + QQ 群 AI 对话」两个功能的极简版（AI 本地运行，仅支持 DeepSeek）</p>
+<p style="font-size:1.25em;font-weight:bold;color:#e8edf2;margin-bottom:5px">0.3AI v0.12</p>
+<p style="color:#7a848e;margin-bottom:16px">只有「连接机器人 + QQ 群 AI 对话」两个功能的极简版（AI 本地运行，DeepSeek / 春梦蝶两款模型可选）</p>
 <ul style="text-align:left;max-width:640px;margin:0 auto 18px;color:#aab3bc;line-height:1.9">
-<li><b>零环境自动部署</b>：放入插件启动即自动安装本地 AI（Ollama + DeepSeek），按服务器内存自动选模型档位；已装 Ollama 自动复用；v0.6 修复官方下载格式切换（.tgz → .tar.zst）导致的运行时下载 404。</li>
-<li><b>群内 @机器人 对话</b>：全局共享上下文、认识每位成员、支持表情包 / 网页阅读 / 引用回复；人设在 ais.md 里随时改。</li>
+<li><b>零环境自动部署</b>：放入插件启动即自动安装本地 AI（Ollama），按服务器内存自动选模型档位；已装 Ollama 自动复用；v0.7 起内置纯 Java 解压器（服务器不用装 zstd）、v0.10 修复 llama-server 库链接缺失导致的对话失败、下载失败自动断点续传。</li>
+<li><b>本地模型双选择（v0.12 新增）</b>：默认 DeepSeek（按内存自动选 1.5b / 7b / 14b / 32b，首次安装默认就是它）；新增春梦蝶 ChunMengDie-0.8B（Qwen3.5-0.8B 底座的中文猫娘小模型，下载总量约 1GB、1GB 内存即可跑，配置项 model-family 一键切换，已下载的模型保留不删随时换回）。v0.7~v0.11 的能力全部内置：扫码绑定机器人、/hbkrg ai 游戏内直连对话、网页多层阅读 + 必应搜索、表情包、人设 ais.md。</li>
+<li><b>群内 @机器人 对话</b>：全局共享上下文、支持表情包 / 网页阅读 / 引用回复；人设在 ais.md 里随时改。</li>
 <li><b>独立产品线</b>：无更新检查；教程全部内置在配置文件注释里；请勿与主插件版配置同一个机器人 AppID。</li>
 </ul>
-<a href="https://kerong.xin/penguin/downloads/0.3AI-0.6.jar" class="dl-btn" style="display:block;max-width:440px;margin:0 auto 12px;box-sizing:border-box">⬇ 下载 0.3AI v0.6</a>
-<div class="dl-info">旧 config.yml 可直接沿用；v0.5 起零环境可装；v0.6 起自动部署改走官方新 .tar.zst 包（失败自动回退旧 .tgz，解压需要系统 zstd，缺了日志会给安装指引）</div>
+<a href="https://kerong.xin/penguin/downloads/0.3AI-0.12.jar" class="dl-btn" style="display:block;max-width:440px;margin:0 auto 12px;box-sizing:border-box">⬇ 下载 0.3AI v0.12</a>
+<div class="dl-info">旧 config.yml 可直接沿用（升级自动补齐新键、行为不变，首次默认 DeepSeek）；换春梦蝶：ai.auto-setup.model-family 改成 chunmengdie 重启即自动下载。说明：此前 v0.7~v0.11 只更新了下载包、本页版本号未同步刷新（停在 v0.6），自 v0.12 起每次发布都会同步更新本页。</div>
 </div>
 </section>
 <footer>
