@@ -30,6 +30,11 @@ data class ChatFormat(
     val fromGroup: String,
     val postChat: Boolean,
     val startWith: String,
+    /**
+     * QQ 群消息转发到游戏的屏蔽用户名单（chat-format.blocked-senders，
+     * 1.7.6.9）：名单内成员 / 机器人的消息不转发进游戏；空 = 不屏蔽。
+     */
+    val blockedSenders: List<String> = emptyList(),
 )
 
 /** 服务器 MOTD 展示配置。 */

@@ -3,6 +3,7 @@ package cn.kerong.bot.events.commands
 import cn.kerong.bot.ClusterState
 import cn.kerong.bot.KERONG
 import cn.kerong.bot.QClient
+import cn.kerong.bot.tools.QqText
 import cn.kerong.penguin.spigot.qqbind.MessageTemplates
 import cn.kerong.penguin.spigot.qqbind.QqBindManager
 import cn.kerong.penguin.spigot.stats.OnlineListService
@@ -328,6 +329,18 @@ class PublicCommands : CommandSupport() {
     @Commands("发信息")
     fun sendGameMessage(plugin: KERONG, event: GroupMessageEvent, params: String) {
         if (params.trim().isEmpty()) return
+ // 1.7.6.9：屏蔽名单与全量转发同口径——名单内成员 / 机器人不能用本命令
+ // 把消息送进游戏（避免绕过 chat-format.blocked-senders）
+        val blockedSenders = plugin.chatFormat.blockedSenders
+        if (blockedSenders.isNotEmpty()) {
+            val sender = event.sender
+            val senderOpenId = try { sender?.openid } catch (_: Throwable) { null }
+            val senderId = try { sender?.id } catch (_: Throwable) { null }
+            if (QqText.isBlockedSender(blockedSenders, senderOpenId, senderId)) {
+                event.sendMessage("你已被管理员设置为消息不转发到游戏")
+                return
+            }
+        }
         val content = plugin.auditText(params)
         if (plugin.chatFormat.postChat) {
             // 使用发送者 QQ 名称（而非 OpenId）

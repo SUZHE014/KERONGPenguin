@@ -221,4 +221,87 @@ object QqText {
         return (text.contains("=== 消息 ") && text.contains("[发送者]")) ||
             text.contains("[消息类型] 合并转发消息")
     }
+
+    /** URL 字符集：排除空白、尖括号/引号与中文标点（避免把链接后的中文正文一起吞掉）。 */
+    private const val URL_CHARS = """[^\s<>"'，。；！？、）】》」』]"""
+
+    /** 整条正文就是一条 URL（无任何空白）——机器人图片消息最常见形态。 */
+    private val BARE_URL = Regex("""^https?://$URL_CHARS+$""", RegexOption.IGNORE_CASE)
+
+    /** 正文中的 URL 片段（图片直链替换用）。 */
+    private val URL_TOKEN = Regex("""https?://$URL_CHARS+""", RegexOption.IGNORE_CASE)
+
+    /** 图片扩展名结尾（路径或查询串里的 .jpg/.png/... 算图片直链）。 */
+    private val IMAGE_EXTENSION = Regex("""\.(?:jpe?g|png|gif|webp|bmp)(?:[?#]|$)""", RegexOption.IGNORE_CASE)
+
+    /** QQ 系图床域名后缀（gchat.qpic.cn / multimedia.nt.qq.com.cn / gtimg 等）。 */
+    private val QQ_IMAGE_HOST_SUFFIXES = listOf("qpic.cn", "qq.com", "qq.com.cn", "gtimg.cn")
+
+    /**
+     * 机器人图片消息的图床直链转占位（1.7.6.9）。
+     *
+     * 背景：QQ 官方机器人接口里，其他机器人发送的图片消息可能以 `content`
+     * 直接携带图片直链（没有 attachments）下发——旧版把整条链接当普通文本
+     * 转发进游戏，玩家在游戏聊天里看到一长串 `https://gchat.qpic.cn/...`。
+     *
+     * 判定两类：
+     * 1. 整条正文就是一条 URL（无空白）→ 整条替换为 `[图片]`（图片消息的
+     *    典型形态，即使图床域名不在已知清单内也能兜住）；
+     * 2. 正文中出现 QQ 系图床域名 / 图片扩展名的 URL 片段 → 片段替换为
+     *    `[图片]`，其余文字保留。
+     *
+     * 只对「发送者是机器人」的消息调用（普通成员手打的文字链接原样转发，
+     * 行为不变）；不含链接时原样返回（零开销快速路径）。
+     */
+    fun botImagePlaceholder(content: String): String {
+        val text = content.trim()
+        if (text.isEmpty()) return content
+        if (BARE_URL.matches(text)) return "[图片]"
+        if (!text.contains("http", ignoreCase = true)) return content
+        return URL_TOKEN.replace(text) { match ->
+            if (isImageUrl(match.value)) "[图片]" else match.value
+        }
+    }
+
+    /** URL 是否图片直链：QQ 系图床域名，或路径/查询串以图片扩展名结尾。 */
+    private fun isImageUrl(url: String): Boolean {
+        val host = try {
+            java.net.URI(url).host?.lowercase()
+        } catch (_: Throwable) {
+            null
+        }
+        if (host != null && QQ_IMAGE_HOST_SUFFIXES.any { host == it || host.endsWith(".$it") }) return true
+        return IMAGE_EXTENSION.containsMatchIn(url)
+    }
+
+    /**
+     * 发送者是否在「群消息转游戏」屏蔽名单内（1.7.6.9）。
+     *
+     * 名单项填 QQ 号 / OpenID：普通成员写 `/查信息` 显示的 OpenID，机器人写它的
+     * QQ 号 / AppID（QQ 官方事件里机器人 author.id 是数字 ID，普通成员是
+     * OpenID）。判定忽略首尾空白与大小写，并剥一层包裹引号；发送者的
+     * `member_openid` 与 `author.id` 都参与比对，两种写法都能命中。
+     *
+     * @param blocked 配置名单（空 = 不屏蔽）
+     * @param openid 发送者 member_openid（可空）
+     * @param id 发送者 author.id（可空）
+     */
+    fun isBlockedSender(blocked: List<String>, openid: String?, id: String?): Boolean {
+        if (blocked.isEmpty()) return false
+        val targets = ArrayList<String>(2)
+        openid?.normalizeIdentity()?.let { targets.add(it) }
+        id?.normalizeIdentity()?.let { targets.add(it) }
+        if (targets.isEmpty()) return false
+        for (raw in blocked) {
+            val value = raw.normalizeIdentity() ?: continue
+            if (value in targets) return true
+        }
+        return false
+    }
+
+    /** 身份串归一：去首尾空白、剥一层包裹引号、转小写；空值返回 null。 */
+    private fun String.normalizeIdentity(): String? {
+        val value = trim().trim('"').trim('\'').lowercase()
+        return value.ifEmpty { null }
+    }
 }

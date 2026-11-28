@@ -610,6 +610,15 @@ class GroupMessageHandler(private val plugin: KERONG) : ListenerHost() {
             var senderName = "unknown"
             val contact: Contact? = event.sender
             if (contact?.username != null) senderName = contact.username!!
+ // 1.7.6.9：屏蔽名单（chat-format.blocked-senders）——名单内成员 / 机器人
+ // 的消息不转发进游戏（命令、AI 对话等其它功能不受影响）；同时比对
+ // member_openid 与 author.id，QQ 号与 OpenID 两种写法都能命中。
+            val blockedSenders = plugin.chatFormat.blockedSenders
+            if (blockedSenders.isNotEmpty()) {
+                val senderOpenId = try { contact?.openid } catch (_: Throwable) { null }
+                val senderId = try { contact?.id } catch (_: Throwable) { null }
+                if (QqText.isBlockedSender(blockedSenders, senderOpenId, senderId)) return
+            }
  // 全量转发的显示名统一为群昵称，不再配置（1.7.5.9 覆盖轮，用户指令
  // 「转发不用配置了，直接统一全部默认显示群昵称」）：QQ 官方机器人
  // 接口的群消息事件只返回一个昵称字段，官方语义即「该成员在群内显示的
@@ -629,7 +638,12 @@ class GroupMessageHandler(private val plugin: KERONG) : ListenerHost() {
             val rawContent = event.rawMessage?.content
  // 净化 QQ 表情标签——旧实现把 <faceType=...,ext="base64…"> 原样
             // 转发到游戏聊天，玩家看到一段 base64 乱码串（即“引用消息转发乱码”）
-            val trimmed = QqText.sanitize(rawContent ?: "").trim()
+            var trimmed = QqText.sanitize(rawContent ?: "").trim()
+ // 1.7.6.9：其他机器人发送的图片消息在 content 里直接带图床直链（无
+ // attachments），旧版把整条链接当文本转发进游戏——发送者为机器人
+ // （author.bot=true）时把图片直链替换为「[图片]」占位（普通成员消息
+ // 不处理，手打文字链接原样转发）
+            if (isBotSender(metadata)) trimmed = QqText.botImagePlaceholder(trimmed)
 
             var hasImage = false
             if (attachments != null) {
@@ -702,6 +716,17 @@ class GroupMessageHandler(private val plugin: KERONG) : ListenerHost() {
             }
         } catch (_: Throwable) {
         }
+    }
+
+    /**
+     * 发送者是否机器人（1.7.6.9）：QQ 官方群消息事件的 `author.bot` 布尔字段
+     * （官方文档 GroupUser：是否为机器人）。字段缺失 / 解析异常一律按非机器人
+     * 处理（fail-open，普通成员消息行为不变）。
+     */
+    private fun isBotSender(metadata: JSONObject?): Boolean = try {
+        metadata?.getJSONObject("author")?.getBoolean("bot") == true
+    } catch (_: Throwable) {
+        false
     }
 
 }

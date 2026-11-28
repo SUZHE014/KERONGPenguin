@@ -631,6 +631,15 @@ coins-leaderboard:
 </div>
 
 <div class="cfg-item">
+<h4>群消息转游戏屏蔽用户 <span class="key">chat-format.blocked-senders</span></h4>
+<div class="config">
+<pre>chat-format:
+  blocked-senders: ["1029384756"]  # 每项双引号；留空 [] = 不屏蔽</pre>
+</div>
+<p>名单内的成员 / 机器人发送的消息<b>不会转发进游戏</b>（全量转发与「/发信息」命令同口径；命令、AI 对话、查询等功能不受影响）。每项填 QQ 号或 OpenID：<b>屏蔽机器人可直接填它的 QQ 号 / AppID</b>，屏蔽普通成员填 <code>/查信息</code> 显示的 OpenID。留空 <code>[]</code> = 不屏蔽任何人；改完 <code>/hbkrg reload</code> 即时生效。</p>
+</div>
+
+<div class="cfg-item">
 <h4>群消息转发显示名（固定，无配置项）</h4>
 <p>QQ 群消息转发到游戏时，<code>[QQ] 名字: 内容</code> 里的「名字」固定为发送者的<b>群昵称</b>——该成员在群里显示的名字（设置过群名片就是群名片，没设置就是他的 QQ 昵称）。全量转发与「/发信息」命令转发同口径，不提供配置项（历史版本曾有 chat-format.group-sender-name / chat-format.qq-forward-display-name 两个配置键，均已废弃，升级时自动删除）。</p>
 </div>

@@ -518,7 +518,18 @@ class ConfigManager(private val plugin: JavaPlugin) {
         plugin.config.getString("chat-format.from-group", "[§bQQ§r] {name}: {message}") ?: "[§bQQ§r] {name}: {message}",
         plugin.config.getBoolean("chat-format.post-chat", true),
         plugin.config.getString("chat-format.start-with", "") ?: "",
+        // 1.7.6.9：群消息转游戏的屏蔽用户名单（空 = 不屏蔽）——空白项剔除
+        blockedForwardSenders(),
     )
+
+    /**
+     * QQ 群消息转发到游戏的屏蔽用户名单（chat-format.blocked-senders，1.7.6.9）。
+     * 每项填 QQ 号 / OpenID（机器人可用 QQ 号 / AppID）；空白项剔除，空列表 = 不屏蔽。
+     * reload 即时生效（随 [chatFormat] 每次读取）。
+     */
+    fun blockedForwardSenders(): List<String> =
+        plugin.config.getStringList("chat-format.blocked-senders")
+            .mapNotNull { it.trim().takeIf(String::isNotEmpty) }
 
     /** Fabric 端未绑定限制的超时秒数（qq-bind.restrict-timeout-seconds，1.7.5.9；其余端不消费）。 */
     fun restrictTimeoutSeconds(): Int =
@@ -854,7 +865,13 @@ class ConfigManager(private val plugin: JavaPlugin) {
         // 为回填跟随模板书写风格（块状键块状项行）。升 65 让所有存量
         // 配置（含已被压成单行的）在下次启动时触发一次重建，自动把
         // 压扁的列表恢复成模板的逐行书写风格（用户已有值原样保留）。
-        private const val CURRENT_CONFIG_VERSION = 65
+        // 升 66——1.7.6.9（用户口径「QQ 群里其他 bot 发图片，游戏里会直接
+        // 转发图片链接」+「配置文件可以设置 QQ 群消息转游戏的屏蔽用户，填
+        // QQ 号，支持屏蔽 Bot」）：①新键 chat-format.blocked-senders（名单内
+        // 成员 / 机器人的消息不转发进游戏，空 = 不屏蔽，reload 即时生效）；
+        // ②无新键行为修复：发送者为机器人（author.bot=true）且正文是图片
+        // 直链时，转发进游戏前替换为「[图片]」占位，不再透出整条链接。
+        private const val CURRENT_CONFIG_VERSION = 66
         // 升 60——1.7.6.3 二次覆盖轮（用户口径「单次网页爬取上限改为8次，
         // 多层爬取上限默认改为4次」+「确保每个配置都有注释」）：
         // ①两个上限拆成两个键分开配置：ai.crawler.max-pages 语义明确为
@@ -1107,6 +1124,8 @@ class ConfigManager(private val plugin: JavaPlugin) {
             "chat-format.from-group" to "[§bQQ§r] {name}: {message}",
             "chat-format.post-chat" to true,
             "chat-format.start-with" to "#",
+ // 1.7.6.9 新键：群消息转游戏的屏蔽用户名单（QQ 号 / OpenID，支持 Bot）
+            "chat-format.blocked-senders" to java.util.Collections.emptyList<String>(),
             "player-events.join.enabled" to true,
             "player-events.join.format" to "[游戏] {name} 加入了服务器",
             "player-events.quit.enabled" to true,
